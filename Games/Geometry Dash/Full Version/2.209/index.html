@@ -91,6 +91,196 @@ canvas {
 #errOverlay.on {
   display: block;
 }
+#gd-tp-modal {
+  display: none;
+  position: fixed;
+  inset: 0;
+  z-index: 100000;
+  background: rgba(0, 0, 0, 0.78);
+  align-items: center;
+  justify-content: center;
+  font-family: monospace;
+  color: #fff;
+}
+#gd-tp-modal.open {
+  display: flex;
+}
+.gd-tp-panel {
+  width: min(92vw, 580px);
+  max-height: 84vh;
+  background: #141418;
+  border: 1px solid #3c3c48;
+  border-radius: 10px;
+  padding: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.75);
+}
+.gd-tp-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 16px;
+  font-weight: bold;
+}
+.gd-tp-tabs {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.gd-tp-tab {
+  padding: 7px 12px;
+  border-radius: 6px;
+  border: 1px solid #3f3f4e;
+  background: #1d1d26;
+  color: #cbd5e1;
+  font-family: monospace;
+  font-size: 12px;
+  cursor: pointer;
+}
+.gd-tp-tab.active {
+  background: #28384d;
+  border-color: #60a5fa;
+  color: #fff;
+}
+.gd-tp-search {
+  width: 100%;
+  box-sizing: border-box;
+  padding: 9px 12px;
+  border-radius: 6px;
+  border: 1px solid #444;
+  background: #0d0d10;
+  color: #fff;
+  font-family: monospace;
+  font-size: 13px;
+}
+.gd-tp-list {
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  max-height: 46vh;
+  padding-right: 4px;
+}
+.gd-tp-card {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px;
+  border-radius: 8px;
+  border: 1px solid #2d2d37;
+  background: #1c1c22;
+  cursor: pointer;
+}
+.gd-tp-card.selected {
+  border-color: #6ee7b7;
+  background: #182924;
+}
+.gd-tp-card.dragging {
+  opacity: 0.65;
+  border-color: #60a5fa;
+}
+.gd-tp-card.drag-over {
+  border-top: 2px solid #60a5fa;
+}
+.gd-tp-icon {
+  width: 48px;
+  height: 48px;
+  border-radius: 6px;
+  object-fit: cover;
+  background: #282832;
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 12px;
+  color: #aaa;
+}
+.gd-tp-meta {
+  flex: 1;
+  min-width: 0;
+}
+.gd-tp-name {
+  font-size: 14px;
+  font-weight: bold;
+  color: #fff;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.gd-tp-sub {
+  font-size: 12px;
+  color: #b8b8c6;
+  margin-top: 2px;
+}
+.gd-tp-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.gd-tp-handle {
+  width: 30px;
+  height: 34px;
+  border-radius: 6px;
+  border: 1px solid #444658;
+  background: #23232f;
+  color: #e2e8f0;
+  font-family: monospace;
+  font-size: 16px;
+  line-height: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: grab;
+  touch-action: none;
+  user-select: none;
+}
+.gd-tp-handle:active {
+  cursor: grabbing;
+  background: #2e3b4e;
+  border-color: #60a5fa;
+}
+.gd-tp-fav-btn {
+  padding: 6px 9px;
+  border-radius: 6px;
+  border: 1px solid #444;
+  background: #24242e;
+  color: #e5e7eb;
+  font-family: monospace;
+  font-size: 14px;
+  cursor: pointer;
+}
+.gd-tp-fav-btn.fav {
+  border-color: #facc15;
+  background: #3b3314;
+  color: #fde047;
+}
+.gd-tp-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.gd-tp-btn {
+  padding: 8px 12px;
+  border-radius: 6px;
+  border: 1px solid #555;
+  background: #25252e;
+  color: #fff;
+  font-family: monospace;
+  font-size: 12px;
+  cursor: pointer;
+}
+.gd-tp-btn.primary {
+  background: #1f5c3d;
+  border-color: #34a86b;
+}
+.gd-tp-btn.unapply {
+  background: #5c3a1f;
+  border-color: #d99b43;
+}
 </style>
 </head>
 
@@ -99,6 +289,30 @@ canvas {
 <div id="loading-overlay">Initializing Engine...</div>
 <canvas id="canvas" width="1920" height="1080" tabindex="0"></canvas>
 
+<div id="gd-tp-modal" role="dialog" aria-label="Texture Packs">
+  <div class="gd-tp-panel">
+    <div class="gd-tp-header">
+      <span>Texture Packs (packs/)</span>
+      <button type="button" id="gd-tp-close" class="gd-tp-btn">Close</button>
+    </div>
+    <div class="gd-tp-tabs">
+      <button type="button" id="gd-tab-all" class="gd-tp-tab active">All Packs</button>
+      <button type="button" id="gd-tab-favs" class="gd-tp-tab">Favorites</button>
+      <button type="button" id="gd-tab-order" class="gd-tp-tab">Texture Order</button>
+    </div>
+    <input type="text" id="gd-tp-search" class="gd-tp-search" placeholder="Type anywhere to search by name, author, or version...">
+    <div id="gd-tp-status" style="font-size: 12px; color: #9ca3af;">Scanning packs folder...</div>
+    <div id="gd-tp-list" class="gd-tp-list"></div>
+    <div class="gd-tp-footer">
+      <div style="display:flex; gap:8px; flex-wrap:wrap;">
+        <button type="button" id="gd-tp-refresh" class="gd-tp-btn">Refresh</button>
+        <button type="button" id="gd-tp-clear-sel" class="gd-tp-btn">Clear Selection</button>
+      </div>
+      <button type="button" id="gd-tp-apply" class="gd-tp-btn primary">Apply / Unapply (0)</button>
+    </div>
+  </div>
+</div>
+
 <!-- Bottom Right Menu Button & Popup -->
 <div id="gd-menu-container" style="position: fixed; bottom: 15px; right: 15px; z-index: 99999; font-family: monospace;">
   <button id="gd-menu-btn" style="background: rgba(30, 30, 30, 0.85); color: #fff; border: 1px solid #555; padding: 6px 14px; border-radius: 6px; cursor: pointer; font-size: 16px; font-weight: bold; box-shadow: 0 2px 8px rgba(0,0,0,0.5);">...</button>
@@ -106,6 +320,7 @@ canvas {
     <div id="gd-btn-save" style="padding: 10px 12px; color: #fff; cursor: pointer; border-radius: 4px; font-size: 13px; transition: background 0.15s;" onmouseover="this.style.background='#333'" onmouseout="this.style.background='transparent'">Save Progress</div>
     <div id="gd-btn-download" style="padding: 10px 12px; color: #fff; cursor: pointer; border-radius: 4px; font-size: 13px; transition: background 0.15s;" onmouseover="this.style.background='#333'" onmouseout="this.style.background='transparent'">Download Game Progress & Local Levels</div>
     <div id="gd-btn-import" style="padding: 10px 12px; color: #fff; cursor: pointer; border-radius: 4px; font-size: 13px; transition: background 0.15s;" onmouseover="this.style.background='#333'" onmouseout="this.style.background='transparent'">Import CCGameManager.dat/CCLocalLevels.dat</div>
+    <div id="gd-btn-open-packs" style="padding: 10px 12px; color: #6ee7b7; cursor: pointer; border-radius: 4px; font-size: 13px; transition: background 0.15s;" onmouseover="this.style.background='#333'" onmouseout="this.style.background='transparent'">Texture Packs</div>
     <div id="gd-btn-import-tp" style="padding: 10px 12px; color: #fff; cursor: pointer; border-radius: 4px; font-size: 13px; transition: background 0.15s;" onmouseover="this.style.background='#333'" onmouseout="this.style.background='transparent'">Import Texturepack (zip)</div>
     <div id="gd-btn-revert-tp" style="padding: 10px 12px; color: #ffd166; cursor: pointer; border-radius: 4px; font-size: 13px; transition: background 0.15s;" onmouseover="this.style.background='#333'" onmouseout="this.style.background='transparent'">Revert Textures (If Changed)</div>
     <div style="height: 1px; background: #333; margin: 4px 0;"></div>
@@ -378,6 +593,65 @@ canvas {
 <script>
 var isSyncing = false;
 var isRestoring = false;
+var catalogPacks = [];
+var selectedOrderKeys = [];
+var favoritePackKeys = new Set();
+var activeTpTab = 'all';
+var catalogLoadedOnce = false;
+
+const FAVS_STORAGE_KEY = 'gd_tp_favorites_2209';
+const ACTIVE_ORDER_STORAGE_KEY = 'gd_tp_active_order_2209';
+
+function loadSavedOrderKeys() {
+  try {
+    const raw = JSON.parse(localStorage.getItem(ACTIVE_ORDER_STORAGE_KEY) || '[]');
+    if (Array.isArray(raw)) {
+      selectedOrderKeys = raw.filter(k => typeof k === 'string');
+    }
+  } catch (e) {}
+}
+
+function saveActiveOrderKeys() {
+  try {
+    localStorage.setItem(ACTIVE_ORDER_STORAGE_KEY, JSON.stringify(selectedOrderKeys));
+  } catch (e) {}
+}
+
+loadSavedOrderKeys();
+
+try {
+  const savedFavs = JSON.parse(localStorage.getItem(FAVS_STORAGE_KEY) || '[]');
+  if (Array.isArray(savedFavs)) favoritePackKeys = new Set(savedFavs);
+} catch (e) {}
+
+function saveFavoriteKeys() {
+  try {
+    localStorage.setItem(FAVS_STORAGE_KEY, JSON.stringify(Array.from(favoritePackKeys)));
+  } catch (e) {}
+}
+
+function isPackSelected(key) {
+  return selectedOrderKeys.indexOf(key) !== -1;
+}
+
+function togglePackSelection(key) {
+  const idx = selectedOrderKeys.indexOf(key);
+  if (idx !== -1) {
+    selectedOrderKeys.splice(idx, 1);
+  } else {
+    selectedOrderKeys.push(key);
+  }
+  saveActiveOrderKeys();
+}
+
+function moveOrderKeyToIndex(fromKey, targetIndex) {
+  const fromIdx = selectedOrderKeys.indexOf(fromKey);
+  if (fromIdx === -1) return;
+  selectedOrderKeys.splice(fromIdx, 1);
+  const clamped = Math.max(0, Math.min(selectedOrderKeys.length, targetIndex));
+  selectedOrderKeys.splice(clamped, 0, fromKey);
+  saveActiveOrderKeys();
+}
 
 function openSaveDB(callback) {
   try {
@@ -483,7 +757,6 @@ function isTextureAssetFile(relPath) {
   return /\.(png|jpg|jpeg|webp)$/i.test(relPath);
 }
 
-// Detect core sprite sheets and bitmap font sheets that need matching atlas/fnt metrics
 function isBlockedSheetOrFont(relPath) {
   var lower = relPath.toLowerCase();
   var base = lower.split('/').pop();
@@ -496,47 +769,59 @@ function isBlockedSheetOrFont(relPath) {
   return false;
 }
 
-async function applyTexturePackZip(file) {
+function isPackMetadataOrIcon(entryName) {
+  var base = String(entryName || '').split('/').pop().toLowerCase();
+  return base === 'pack.json' || base === 'pack.png';
+}
+
+async function applyZipBuffers(buffers, reloadAfter) {
   if (!window.__gdRuntimeReady || !Module || !Module.FS) {
     alert("Game filesystem is not ready yet. Please wait for the game to finish loading.");
     return;
   }
 
-  const arrayBuffer = await file.arrayBuffer();
-  const zip = await JSZip.loadAsync(arrayBuffer);
-
   const entries = [];
   let skippedCount = 0;
 
-  zip.forEach(function (relativePath, zipEntry) {
-    if (!zipEntry.dir) {
-      var normalized = normalizeTpEntryPath(relativePath);
-      if (normalized && isTextureAssetFile(normalized)) {
-        if (isBlockedSheetOrFont(normalized)) {
-          skippedCount++;
-        } else {
-          entries.push({ path: normalized, entry: zipEntry });
+  for (let b = 0; b < buffers.length; b++) {
+    const zip = await JSZip.loadAsync(buffers[b]);
+    const zipEntries = [];
+    zip.forEach(function (relativePath, zipEntry) {
+      if (!zipEntry.dir && !isPackMetadataOrIcon(relativePath)) {
+        var normalized = normalizeTpEntryPath(relativePath);
+        if (normalized && isTextureAssetFile(normalized)) {
+          if (isBlockedSheetOrFont(normalized)) {
+            skippedCount++;
+          } else {
+            zipEntries.push({ path: normalized, entry: zipEntry });
+          }
         }
       }
+    });
+
+    for (let i = 0; i < zipEntries.length; i++) {
+      const bytes = new Uint8Array(await zipEntries[i].entry.async('arraybuffer'));
+      if (bytes && bytes.length) {
+        entries.push({ path: zipEntries[i].path, bytes: bytes });
+      }
     }
-  });
+  }
 
   if (entries.length === 0) {
     alert(skippedCount > 0
       ? "Skipped " + skippedCount + " mismatched sprite/font sheet(s) to prevent scrambled textures and text in 2.209."
-      : "No compatible image texture files (.png, .jpg, .webp) were found inside the zip.");
+      : "No compatible image texture files (.png, .jpg, .webp) were found inside the zip(s).");
     return;
   }
 
+  saveActiveOrderKeys();
   isRestoring = true;
   let changedCount = 0;
 
   openSaveDB(async function (err, db) {
     for (let i = 0; i < entries.length; i++) {
-      const item = entries[i];
-      const rel = item.path;
-      const bytes = new Uint8Array(await item.entry.async('arraybuffer'));
-      if (!bytes || !bytes.length) continue;
+      const rel = entries[i].path;
+      const bytes = entries[i].bytes;
 
       let existingBytes = null;
       for (const candidate of ['/Resources/' + rel, '/' + rel]) {
@@ -579,13 +864,18 @@ async function applyTexturePackZip(file) {
       changedCount++;
     }
 
-    isRestoring = false;
     saveFS();
+    saveActiveOrderKeys();
     var msg = "Applied " + changedCount + " texture file(s) safely.";
     if (skippedCount > 0) msg += " (" + skippedCount + " sprite/font sheet(s) skipped.)";
     alert(msg + " Reloading game...");
-    location.reload();
+    if (reloadAfter !== false) location.reload();
   });
+}
+
+async function applyTexturePackZip(file) {
+  const arrayBuffer = await file.arrayBuffer();
+  await applyZipBuffers([arrayBuffer], true);
 }
 
 function revertCustomTextures() {
@@ -629,7 +919,10 @@ function revertCustomTextures() {
 
       if (origMap.size === 0 && customFlags.size === 0) {
         isRestoring = false;
-        alert("No custom textures were changed.");
+        selectedOrderKeys = [];
+        saveActiveOrderKeys();
+        renderPacksList();
+        alert("No applied texture packs to unapply.");
         return;
       }
 
@@ -672,22 +965,451 @@ function revertCustomTextures() {
 
       cleanupTx.oncomplete = cleanupTx.onerror = function () {
         isRestoring = false;
-        alert("Reverted " + revertedCount + " texture file(s)! Reloading game...");
+        selectedOrderKeys = [];
+        saveActiveOrderKeys();
+        renderPacksList();
+        alert("Unapplied " + revertedCount + " texture file(s)! Reloading game...");
         location.reload();
       };
     };
 
     tx.onerror = function () {
       isRestoring = false;
-      alert("Failed to revert textures.");
+      alert("Failed to unapply textures.");
     };
   });
+}
+
+async function discoverPackZipUrls() {
+  const found = new Set();
+  try {
+    const idxResp = await fetch('packs/index.json?v=' + Date.now());
+    if (idxResp.ok) {
+      const list = await idxResp.json();
+      if (Array.isArray(list)) {
+        list.forEach(function (item) {
+          const name = typeof item === 'string' ? item : (item && item.file);
+          if (name && /\.zip$/i.test(name)) {
+            found.add(name.replace(/^\/+/, ''));
+          }
+        });
+      }
+    }
+  } catch (e) {}
+
+  if (found.size === 0) {
+    try {
+      const dirResp = await fetch('packs/?v=' + Date.now());
+      if (dirResp.ok) {
+        const html = await dirResp.text();
+        const doc = new DOMParser().parseFromString(html, 'text/html');
+        doc.querySelectorAll('a').forEach(function (a) {
+          const href = a.getAttribute('href') || '';
+          const cleanHref = href.split('?')[0].split('#')[0];
+          if (/\.zip$/i.test(cleanHref)) {
+            const base = decodeURIComponent(cleanHref.split('/').pop());
+            if (base) found.add(base);
+          }
+        });
+      }
+    } catch (e) {}
+  }
+
+  return Array.from(found);
+}
+
+async function parsePackZip(fileName) {
+  const url = 'packs/' + encodeURIComponent(fileName).replace(/%2F/g, '/');
+  const resp = await fetch(url);
+  if (!resp.ok) throw new Error('HTTP ' + resp.status);
+  const buffer = await resp.arrayBuffer();
+  const zip = await JSZip.loadAsync(buffer);
+
+  let meta = {};
+  let iconUrl = null;
+
+  const zipFiles = Object.values(zip.files).filter(f => !f.dir);
+  const jsonEntry = zipFiles.find(f => f.name.toLowerCase() === 'pack.json' || f.name.toLowerCase().endsWith('/pack.json'));
+  const iconEntry = zipFiles.find(f => f.name.toLowerCase() === 'pack.png' || f.name.toLowerCase().endsWith('/pack.png'));
+
+  if (jsonEntry) {
+    try {
+      const txt = await jsonEntry.async('string');
+      meta = JSON.parse(txt) || {};
+    } catch (e) {}
+  }
+
+  if (iconEntry) {
+    try {
+      const blob = await iconEntry.async('blob');
+      iconUrl = URL.createObjectURL(blob);
+    } catch (e) {}
+  }
+
+  const displayName = (meta.name && String(meta.name).trim()) ? String(meta.name).trim() : fileName.replace(/\.zip$/i, '');
+  const version = (meta.version && String(meta.version).trim()) ? String(meta.version).trim() : '1.0.0';
+  const author = (meta.author && String(meta.author).trim()) ? String(meta.author).trim() : 'Unknown';
+
+  return {
+    key: fileName,
+    fileName: fileName,
+    name: displayName,
+    version: version,
+    author: author,
+    iconUrl: iconUrl,
+    buffer: buffer
+  };
+}
+
+function setActiveTpTab(tabName) {
+  activeTpTab = tabName;
+  document.getElementById('gd-tab-all').classList.toggle('active', tabName === 'all');
+  document.getElementById('gd-tab-favs').classList.toggle('active', tabName === 'favs');
+  document.getElementById('gd-tab-order').classList.toggle('active', tabName === 'order');
+  renderPacksList();
+}
+
+function attachDragHandle(handleEl, cardEl, packKey, listEl) {
+  let activePointerId = null;
+
+  function clearDragClasses() {
+    listEl.querySelectorAll('.gd-tp-card').forEach(c => {
+      c.classList.remove('dragging');
+      c.classList.remove('drag-over');
+    });
+  }
+
+  function computeDropIndex(clientY) {
+    const cards = Array.from(listEl.querySelectorAll('.gd-tp-card[data-pack-key]'));
+    for (let i = 0; i < cards.length; i++) {
+      const rect = cards[i].getBoundingClientRect();
+      const midY = rect.top + rect.height / 2;
+      if (clientY < midY) {
+        return i;
+      }
+    }
+    return cards.length;
+  }
+
+  handleEl.addEventListener('pointerdown', function (e) {
+    if (e.button !== 0 && e.pointerType === 'mouse') return;
+    e.preventDefault();
+    e.stopPropagation();
+    activePointerId = e.pointerId;
+    try { handleEl.setPointerCapture(activePointerId); } catch (err) {}
+    cardEl.classList.add('dragging');
+  });
+
+  handleEl.addEventListener('pointermove', function (e) {
+    if (activePointerId === null || e.pointerId !== activePointerId) return;
+    e.preventDefault();
+    const dropIdx = computeDropIndex(e.clientY);
+    const cards = Array.from(listEl.querySelectorAll('.gd-tp-card[data-pack-key]'));
+    cards.forEach((c, idx) => {
+      c.classList.toggle('drag-over', idx === dropIdx);
+    });
+  });
+
+  function finishDrag(e) {
+    if (activePointerId === null) return;
+    if (e && e.pointerId !== undefined && e.pointerId !== activePointerId) return;
+    const dropIdx = e && typeof e.clientY === 'number' ? computeDropIndex(e.clientY) : -1;
+    try { handleEl.releasePointerCapture(activePointerId); } catch (err) {}
+    activePointerId = null;
+    clearDragClasses();
+    if (dropIdx !== -1) {
+      moveOrderKeyToIndex(packKey, dropIdx);
+      renderPacksList();
+    }
+  }
+
+  handleEl.addEventListener('pointerup', finishDrag);
+  handleEl.addEventListener('pointercancel', finishDrag);
+  handleEl.addEventListener('lostpointercapture', finishDrag);
+}
+
+function updateApplyButtonState() {
+  const applyBtn = document.getElementById('gd-tp-apply');
+  if (!applyBtn) return;
+  applyBtn.disabled = false;
+  if (selectedOrderKeys.length === 0) {
+    applyBtn.textContent = 'Apply / Unapply (0)';
+    applyBtn.classList.remove('primary');
+    applyBtn.classList.add('unapply');
+  } else {
+    applyBtn.textContent = 'Apply Selected (' + selectedOrderKeys.length + ')';
+    applyBtn.classList.remove('unapply');
+    applyBtn.classList.add('primary');
+  }
+}
+
+function renderPacksList() {
+  const listEl = document.getElementById('gd-tp-list');
+  const query = (document.getElementById('gd-tp-search').value || '').trim().toLowerCase();
+  const packMap = new Map(catalogPacks.map(p => [p.key, p]));
+
+  updateApplyButtonState();
+
+  listEl.innerHTML = '';
+
+  if (activeTpTab === 'order') {
+    const orderedPacks = selectedOrderKeys
+      .map(k => packMap.get(k) || {
+        key: k,
+        fileName: k,
+        name: k.replace(/\.zip$/i, ''),
+        version: '1.0.0',
+        author: 'Unknown',
+        iconUrl: null,
+        buffer: null
+      })
+      .filter(function (p) {
+        if (!query) return true;
+        return p.name.toLowerCase().includes(query) ||
+               p.author.toLowerCase().includes(query) ||
+               p.version.toLowerCase().includes(query);
+      });
+
+    if (orderedPacks.length === 0) {
+      listEl.innerHTML = '<div style="font-size:13px; color:#9ca3af; padding:12px;">No texture packs currently turned on. Click Apply / Unapply (0) below to unapply any active textures.</div>';
+      return;
+    }
+
+    const hintEl = document.createElement('div');
+    hintEl.style.cssText = 'font-size:11px; color:#93c5fd; padding:2px 4px;';
+    hintEl.textContent = 'Drag the ☰ handle to reorder. Top = applied last (sits on top of packs below it). Only packs currently turned on appear here.';
+    listEl.appendChild(hintEl);
+
+    orderedPacks.forEach(function (pack) {
+      const actualIdx = selectedOrderKeys.indexOf(pack.key);
+      const card = document.createElement('div');
+      card.className = 'gd-tp-card selected';
+      card.setAttribute('data-pack-key', pack.key);
+
+      let iconEl;
+      if (pack.iconUrl) {
+        iconEl = document.createElement('img');
+        iconEl.className = 'gd-tp-icon';
+        iconEl.src = pack.iconUrl;
+        iconEl.alt = pack.name;
+      } else {
+        iconEl = document.createElement('div');
+        iconEl.className = 'gd-tp-icon';
+        iconEl.textContent = 'TP';
+      }
+
+      const metaBox = document.createElement('div');
+      metaBox.className = 'gd-tp-meta';
+
+      const titleEl = document.createElement('div');
+      titleEl.className = 'gd-tp-name';
+      titleEl.textContent = '#' + (actualIdx + 1) + ' • ' + pack.name + ' (On)';
+
+      const verEl = document.createElement('div');
+      verEl.className = 'gd-tp-sub';
+      verEl.textContent = 'V: ' + pack.version;
+
+      const authEl = document.createElement('div');
+      authEl.className = 'gd-tp-sub';
+      authEl.textContent = 'By: ' + pack.author;
+
+      metaBox.appendChild(titleEl);
+      metaBox.appendChild(verEl);
+      metaBox.appendChild(authEl);
+
+      const handleBox = document.createElement('div');
+      handleBox.className = 'gd-tp-actions';
+
+      const dragHandle = document.createElement('div');
+      dragHandle.className = 'gd-tp-handle';
+      dragHandle.title = 'Drag up or down to reorder';
+      dragHandle.setAttribute('aria-label', 'Drag to reorder');
+      dragHandle.textContent = '☰';
+
+      attachDragHandle(dragHandle, card, pack.key, listEl);
+      handleBox.appendChild(dragHandle);
+
+      card.appendChild(iconEl);
+      card.appendChild(metaBox);
+      card.appendChild(handleBox);
+      listEl.appendChild(card);
+    });
+    return;
+  }
+
+  const baseList = activeTpTab === 'favs'
+    ? catalogPacks.filter(p => favoritePackKeys.has(p.key))
+    : catalogPacks;
+
+  const filtered = baseList.filter(function (p) {
+    if (!query) return true;
+    return p.name.toLowerCase().includes(query) ||
+           p.author.toLowerCase().includes(query) ||
+           p.version.toLowerCase().includes(query) ||
+           p.fileName.toLowerCase().includes(query);
+  }).sort(function (a, b) {
+    return a.name.localeCompare(b.name, undefined, { sensitivity: 'base' });
+  });
+
+  if (filtered.length === 0) {
+    listEl.innerHTML = activeTpTab === 'favs'
+      ? '<div style="font-size:13px; color:#9ca3af; padding:12px;">No favorited packs yet. Click ★ on any pack to add it to Favorites.</div>'
+      : '<div style="font-size:13px; color:#9ca3af; padding:12px;">No matching texture packs found in packs/.</div>';
+    return;
+  }
+
+  filtered.forEach(function (pack) {
+    const isSel = isPackSelected(pack.key);
+    const isFav = favoritePackKeys.has(pack.key);
+    const card = document.createElement('div');
+    card.className = 'gd-tp-card' + (isSel ? ' selected' : '');
+
+    const chk = document.createElement('input');
+    chk.type = 'checkbox';
+    chk.checked = isSel;
+    chk.style.pointerEvents = 'none';
+
+    let iconEl;
+    if (pack.iconUrl) {
+      iconEl = document.createElement('img');
+      iconEl.className = 'gd-tp-icon';
+      iconEl.src = pack.iconUrl;
+      iconEl.alt = pack.name;
+    } else {
+      iconEl = document.createElement('div');
+      iconEl.className = 'gd-tp-icon';
+      iconEl.textContent = 'TP';
+    }
+
+    const metaBox = document.createElement('div');
+    metaBox.className = 'gd-tp-meta';
+
+    const titleEl = document.createElement('div');
+    titleEl.className = 'gd-tp-name';
+    titleEl.textContent = pack.name + (isSel ? ' (On)' : '');
+
+    const verEl = document.createElement('div');
+    verEl.className = 'gd-tp-sub';
+    verEl.textContent = 'V: ' + pack.version;
+
+    const authEl = document.createElement('div');
+    authEl.className = 'gd-tp-sub';
+    authEl.textContent = 'By: ' + pack.author;
+
+    metaBox.appendChild(titleEl);
+    metaBox.appendChild(verEl);
+    metaBox.appendChild(authEl);
+
+    const favBtn = document.createElement('button');
+    favBtn.type = 'button';
+    favBtn.className = 'gd-tp-fav-btn' + (isFav ? ' fav' : '');
+    favBtn.textContent = isFav ? '★' : '☆';
+    favBtn.title = isFav ? 'Remove from Favorites' : 'Add to Favorites';
+    favBtn.addEventListener('click', function (e) {
+      e.stopPropagation();
+      if (favoritePackKeys.has(pack.key)) {
+        favoritePackKeys.delete(pack.key);
+      } else {
+        favoritePackKeys.add(pack.key);
+      }
+      saveFavoriteKeys();
+      renderPacksList();
+    });
+
+    card.appendChild(chk);
+    card.appendChild(iconEl);
+    card.appendChild(metaBox);
+    card.appendChild(favBtn);
+
+    card.addEventListener('click', function () {
+      togglePackSelection(pack.key);
+      renderPacksList();
+    });
+
+    listEl.appendChild(card);
+  });
+}
+
+async function loadPacksCatalog() {
+  const statusEl = document.getElementById('gd-tp-status');
+  statusEl.textContent = 'Loading packs from packs/...';
+
+  loadSavedOrderKeys();
+  renderPacksList();
+
+  catalogPacks.forEach(function (p) {
+    if (p.iconUrl) URL.revokeObjectURL(p.iconUrl);
+  });
+  catalogPacks = [];
+
+  try {
+    const files = await discoverPackZipUrls();
+    const loaded = [];
+    for (let i = 0; i < files.length; i++) {
+      try {
+        loaded.push(await parsePackZip(files[i]));
+      } catch (e) {}
+    }
+    catalogPacks = loaded.sort(function (a, b) {
+      return a.name.localeCompare(b.name, undefined, { sensitivity: 'base' });
+    });
+    if (catalogPacks.length > 0) {
+      catalogLoadedOnce = true;
+      const validKeys = new Set(catalogPacks.map(p => p.key));
+      const filteredSaved = selectedOrderKeys.filter(k => validKeys.has(k));
+      if (filteredSaved.length > 0 || !catalogLoadedOnce) {
+        selectedOrderKeys = filteredSaved;
+        saveActiveOrderKeys();
+      }
+    }
+    statusEl.textContent = catalogPacks.length
+      ? 'Found ' + catalogPacks.length + ' pack(s) in packs/ (sorted A-Z). Just type to search!'
+      : 'No .zip packs found in packs/. Add .zip files to packs/ or packs/index.json.';
+  } catch (e) {
+    statusEl.textContent = 'Could not read packs/ folder.';
+  }
+
+  renderPacksList();
 }
 
 // Menu UI interaction & manual triggers
 document.addEventListener('DOMContentLoaded', () => {
   const btn = document.getElementById('gd-menu-btn');
   const popup = document.getElementById('gd-menu-popup');
+  const modal = document.getElementById('gd-tp-modal');
+  const searchInput = document.getElementById('gd-tp-search');
+
+  function openPacksModal() {
+    popup.style.display = 'none';
+    loadSavedOrderKeys();
+    modal.classList.add('open');
+    renderPacksList();
+    loadPacksCatalog().then(() => {
+      setTimeout(() => { if (searchInput) searchInput.focus(); }, 20);
+    });
+  }
+
+  document.addEventListener('keydown', function (e) {
+    if (!modal.classList.contains('open')) return;
+    if (e.key === 'Escape') {
+      modal.classList.remove('open');
+      return;
+    }
+    if (e.ctrlKey || e.metaKey || e.altKey) return;
+    if (/^F\d+$/.test(e.key)) return;
+    if (document.activeElement !== searchInput) {
+      searchInput.focus();
+      if (e.key === 'Backspace') {
+        e.preventDefault();
+        searchInput.value = searchInput.value.slice(0, -1);
+        renderPacksList();
+      } else if (e.key.length === 1) {
+        e.preventDefault();
+        searchInput.value += e.key;
+        renderPacksList();
+      }
+    }
+  });
   
   btn.addEventListener('click', (e) => {
     e.stopPropagation();
@@ -702,14 +1424,57 @@ document.addEventListener('DOMContentLoaded', () => {
     e.stopPropagation();
   });
 
-  // Save Progress
+  document.getElementById('gd-btn-open-packs').addEventListener('click', openPacksModal);
+
+  document.getElementById('gd-tab-all').addEventListener('click', () => setActiveTpTab('all'));
+  document.getElementById('gd-tab-favs').addEventListener('click', () => setActiveTpTab('favs'));
+  document.getElementById('gd-tab-order').addEventListener('click', () => setActiveTpTab('order'));
+
+  document.getElementById('gd-tp-close').addEventListener('click', () => {
+    modal.classList.remove('open');
+  });
+
+  document.getElementById('gd-tp-refresh').addEventListener('click', () => {
+    loadPacksCatalog();
+  });
+
+  document.getElementById('gd-tp-clear-sel').addEventListener('click', () => {
+    selectedOrderKeys = [];
+    saveActiveOrderKeys();
+    renderPacksList();
+  });
+
+  searchInput.addEventListener('input', () => {
+    renderPacksList();
+  });
+
+  document.getElementById('gd-tp-apply').addEventListener('click', async () => {
+    const packMap = new Map(catalogPacks.map(p => [p.key, p]));
+    const chosen = selectedOrderKeys.map(k => packMap.get(k)).filter(p => p && p.buffer);
+
+    if (chosen.length === 0) {
+      selectedOrderKeys = [];
+      saveActiveOrderKeys();
+      revertCustomTextures();
+      return;
+    }
+
+    saveActiveOrderKeys();
+
+    try {
+      await applyZipBuffers(chosen.map(p => p.buffer), true);
+    } catch (err) {
+      isRestoring = false;
+      alert('Failed to apply selected packs: ' + (err && err.message ? err.message : err));
+    }
+  });
+
   document.getElementById('gd-btn-save').addEventListener('click', () => {
     saveFS();
     alert('Progress saved successfully!');
     popup.style.display = 'none';
   });
 
-  // Download Game Progress & Local Levels (.zip)
   document.getElementById('gd-btn-download').addEventListener('click', async () => {
     popup.style.display = 'none';
     saveFS(); 
@@ -748,7 +1513,6 @@ document.addEventListener('DOMContentLoaded', () => {
     URL.revokeObjectURL(url);
   });
 
-  // Import CCGameManager.dat / CCLocalLevels.dat
   document.getElementById('gd-btn-import').addEventListener('click', () => {
     popup.style.display = 'none';
     document.getElementById('gd-file-input').click();
@@ -792,7 +1556,6 @@ document.addEventListener('DOMContentLoaded', () => {
     this.value = '';
   });
 
-  // Import Texturepack (zip)
   document.getElementById('gd-btn-import-tp').addEventListener('click', () => {
     popup.style.display = 'none';
     document.getElementById('gd-tp-input').click();
@@ -814,13 +1577,11 @@ document.addEventListener('DOMContentLoaded', () => {
     }
   });
 
-  // Revert Textures (If Changed)
   document.getElementById('gd-btn-revert-tp').addEventListener('click', () => {
     popup.style.display = 'none';
     revertCustomTextures();
   });
 
-  // Clear Data
   document.getElementById('gd-btn-clear').addEventListener('click', () => {
     popup.style.display = 'none';
     if (!confirm("Are you sure you want to clear all your saved game data and local levels?")) return;
@@ -837,6 +1598,8 @@ document.addEventListener('DOMContentLoaded', () => {
       }
       const delReq = indexedDB.deleteDatabase('gdwasm_saves');
       delReq.onsuccess = delReq.onerror = delReq.onblocked = function() {
+        selectedOrderKeys = [];
+        saveActiveOrderKeys();
         alert("All save data has been cleared. The page will now reload.");
         location.reload();
       };
