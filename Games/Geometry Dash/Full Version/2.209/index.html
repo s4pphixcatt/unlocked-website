@@ -292,7 +292,7 @@ canvas {
 <div id="gd-tp-modal" role="dialog" aria-label="Texture Packs">
   <div class="gd-tp-panel">
     <div class="gd-tp-header">
-      <span>Texture Packs (packs/)</span>
+      <span>Texture Packs (v0/packs.zip)</span>
       <button type="button" id="gd-tp-close" class="gd-tp-btn">Close</button>
     </div>
     <div class="gd-tp-tabs">
@@ -301,7 +301,7 @@ canvas {
       <button type="button" id="gd-tab-order" class="gd-tp-tab">Texture Order</button>
     </div>
     <input type="text" id="gd-tp-search" class="gd-tp-search" placeholder="Type anywhere to search by name, author, or version...">
-    <div id="gd-tp-status" style="font-size: 12px; color: #9ca3af;">Scanning packs folder...</div>
+    <div id="gd-tp-status" style="font-size: 12px; color: #9ca3af;">Loading packs.zip from release v0...</div>
     <div id="gd-tp-list" class="gd-tp-list"></div>
     <div class="gd-tp-footer">
       <div style="display:flex; gap:8px; flex-wrap:wrap;">
@@ -346,10 +346,10 @@ canvas {
         try { str = decodeURIComponent(str); } catch(e) {}
 
         if (
-            str.includes(':\\') || 
-            str.startsWith('C:') || 
-            str.startsWith('c:') || 
-            str.startsWith('blob:') || 
+            str.includes(':\\') ||
+            str.startsWith('C:') ||
+            str.startsWith('c:') ||
+            str.startsWith('blob:') ||
             str.startsWith('data:')
         ) {
             return null;
@@ -459,7 +459,7 @@ canvas {
             const controller = new AbortController();
             const timeoutId = setTimeout(() => controller.abort(), 30000);
             const modifiedInit = Object.assign({}, init || {}, { signal: controller.signal });
-            
+
             let proxyEndpoint = targetUrl;
             if (reqType === 'song') {
                 proxyEndpoint = `${WORKER_URL}/?songUrl=${encodeURIComponent(targetUrl)}`;
@@ -503,7 +503,7 @@ canvas {
         this.__gdUser = user;
         this.__gdPassword = password;
         this.__gdHeaders = {};
-        
+
         const reqInfo = extractRequestType(url);
         if (reqInfo && reqInfo.type === 'song') {
             this.__isSongXhr = true;
@@ -547,8 +547,8 @@ canvas {
         }
 
         if (xhr.__gdEndpoint) {
-            proxyFetch(xhr.__gdProxyUrl, { 
-                method: xhr.__gdMethod || 'POST', 
+            proxyFetch(xhr.__gdProxyUrl, {
+                method: xhr.__gdMethod || 'POST',
                 body: body,
                 headers: { 'Content-Type': 'application/x-www-form-urlencoded' }
             }, 'php').then(async (res) => {
@@ -591,6 +591,15 @@ canvas {
 
 <!-- Robust IndexedDB Persistence, Texturepack Manager & Manual Save Handler -->
 <script>
+const RELEASE_TAG_2209 = "v0";
+const RELEASE_DOWNLOAD_BASE_2209 = `https://github.com/s4pph1xc4tt/GD-Webport/releases/download/${RELEASE_TAG_2209}`;
+const WORKER_PROXY_BASE_2209 = "https://gd-proxy.radekgaming67.workers.dev";
+const PACKS_BUNDLE_URL_2209 = `${RELEASE_DOWNLOAD_BASE_2209}/packs.zip`;
+
+function proxyReleaseAsset2209(assetUrl) {
+  return `${WORKER_PROXY_BASE_2209}/?releaseAsset=${encodeURIComponent(assetUrl)}`;
+}
+
 var isSyncing = false;
 var isRestoring = false;
 var catalogPacks = [];
@@ -980,51 +989,8 @@ function revertCustomTextures() {
   });
 }
 
-async function discoverPackZipUrls() {
-  const found = new Set();
-  try {
-    const idxResp = await fetch('packs/index.json?v=' + Date.now());
-    if (idxResp.ok) {
-      const list = await idxResp.json();
-      if (Array.isArray(list)) {
-        list.forEach(function (item) {
-          const name = typeof item === 'string' ? item : (item && item.file);
-          if (name && /\.zip$/i.test(name)) {
-            found.add(name.replace(/^\/+/, ''));
-          }
-        });
-      }
-    }
-  } catch (e) {}
-
-  if (found.size === 0) {
-    try {
-      const dirResp = await fetch('packs/?v=' + Date.now());
-      if (dirResp.ok) {
-        const html = await dirResp.text();
-        const doc = new DOMParser().parseFromString(html, 'text/html');
-        doc.querySelectorAll('a').forEach(function (a) {
-          const href = a.getAttribute('href') || '';
-          const cleanHref = href.split('?')[0].split('#')[0];
-          if (/\.zip$/i.test(cleanHref)) {
-            const base = decodeURIComponent(cleanHref.split('/').pop());
-            if (base) found.add(base);
-          }
-        });
-      }
-    } catch (e) {}
-  }
-
-  return Array.from(found);
-}
-
-async function parsePackZip(fileName) {
-  const url = 'packs/' + encodeURIComponent(fileName).replace(/%2F/g, '/');
-  const resp = await fetch(url);
-  if (!resp.ok) throw new Error('HTTP ' + resp.status);
-  const buffer = await resp.arrayBuffer();
+async function buildPackItemFromBuffer(fileName, buffer) {
   const zip = await JSZip.loadAsync(buffer);
-
   let meta = {};
   let iconUrl = null;
 
@@ -1254,7 +1220,7 @@ function renderPacksList() {
   if (filtered.length === 0) {
     listEl.innerHTML = activeTpTab === 'favs'
       ? '<div style="font-size:13px; color:#9ca3af; padding:12px;">No favorited packs yet. Click ★ on any pack to add it to Favorites.</div>'
-      : '<div style="font-size:13px; color:#9ca3af; padding:12px;">No matching texture packs found in packs/.</div>';
+      : '<div style="font-size:13px; color:#9ca3af; padding:12px;">No matching texture packs found inside packs.zip.</div>';
     return;
   }
 
@@ -1332,7 +1298,7 @@ function renderPacksList() {
 
 async function loadPacksCatalog() {
   const statusEl = document.getElementById('gd-tp-status');
-  statusEl.textContent = 'Loading packs from packs/...';
+  statusEl.textContent = 'Downloading packs.zip from release v0...';
 
   loadSavedOrderKeys();
   renderPacksList();
@@ -1343,16 +1309,28 @@ async function loadPacksCatalog() {
   catalogPacks = [];
 
   try {
-    const files = await discoverPackZipUrls();
+    const resp = await fetch(proxyReleaseAsset2209(PACKS_BUNDLE_URL_2209));
+    if (!resp.ok) throw new Error('HTTP ' + resp.status);
+    const bundleBuf = await resp.arrayBuffer();
+    const bundleZip = await JSZip.loadAsync(bundleBuf);
+
+    const innerZipEntries = Object.values(bundleZip.files).filter(function (f) {
+      return !f.dir && /\.zip$/i.test(f.name);
+    });
+
     const loaded = [];
-    for (let i = 0; i < files.length; i++) {
+    for (let i = 0; i < innerZipEntries.length; i++) {
       try {
-        loaded.push(await parsePackZip(files[i]));
+        const innerBuf = await innerZipEntries[i].async('arraybuffer');
+        const baseName = innerZipEntries[i].name.split('/').pop();
+        loaded.push(await buildPackItemFromBuffer(baseName, innerBuf));
       } catch (e) {}
     }
+
     catalogPacks = loaded.sort(function (a, b) {
       return a.name.localeCompare(b.name, undefined, { sensitivity: 'base' });
     });
+
     if (catalogPacks.length > 0) {
       catalogLoadedOnce = true;
       const validKeys = new Set(catalogPacks.map(p => p.key));
@@ -1362,11 +1340,12 @@ async function loadPacksCatalog() {
         saveActiveOrderKeys();
       }
     }
+
     statusEl.textContent = catalogPacks.length
-      ? 'Found ' + catalogPacks.length + ' pack(s) in packs/ (sorted A-Z). Just type to search!'
-      : 'No .zip packs found in packs/. Add .zip files to packs/ or packs/index.json.';
+      ? 'Loaded ' + catalogPacks.length + ' pack(s) from packs.zip (sorted A-Z). Just type to search!'
+      : 'No .zip packs found inside packs.zip.';
   } catch (e) {
-    statusEl.textContent = 'Could not read packs/ folder.';
+    statusEl.textContent = 'Could not load packs.zip from release v0.';
   }
 
   renderPacksList();
@@ -1410,7 +1389,7 @@ document.addEventListener('DOMContentLoaded', () => {
       }
     }
   });
-  
+
   btn.addEventListener('click', (e) => {
     e.stopPropagation();
     popup.style.display = popup.style.display === 'block' ? 'none' : 'block';
@@ -1477,7 +1456,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
   document.getElementById('gd-btn-download').addEventListener('click', async () => {
     popup.style.display = 'none';
-    saveFS(); 
+    saveFS();
 
     const zip = new JSZip();
     let added = false;
@@ -1530,23 +1509,23 @@ document.addEventListener('DOMContentLoaded', () => {
     }
 
     let importedCount = 0;
-    isRestoring = true; 
+    isRestoring = true;
     validFiles.forEach(file => {
       const name = file.name;
       const reader = new FileReader();
       reader.onload = function(evt) {
         const arrayBuffer = evt.target.result;
         const data = new Uint8Array(arrayBuffer);
-        
+
         ['/Resources/' + name, '/' + name, '/AppData/' + name].forEach(p => {
           try { Module.FS.writeFile(p, data); } catch(err) {}
         });
-        
+
         syncFilesToDB(name, data);
         importedCount++;
         if (importedCount === validFiles.length) {
           isRestoring = false;
-          saveFS(); 
+          saveFS();
           alert("Successfully imported " + importedCount + " file(s)! Reloading page...");
           location.reload();
         }
@@ -1622,7 +1601,7 @@ function restoreSavesBeforeBoot(callback) {
         var store = tx.objectStore('files');
         var keysReq = store.getAllKeys();
         var valsReq = store.getAll();
-        
+
         tx.oncomplete = function() {
           var keys = keysReq.result || [];
           var vals = valsReq.result || [];
@@ -1630,7 +1609,7 @@ function restoreSavesBeforeBoot(callback) {
             callback();
             return;
           }
-          
+
           const activeTextures = new Map();
           const otherFiles = [];
 
@@ -1803,7 +1782,7 @@ async function gdStartAuto() {
 
   try {
     setLoadingText('Initializing Asset Loader...');
-    
+
     let scriptLoaded = false;
     for (const src of [
       'payload/gd_assets.js',
@@ -1859,9 +1838,9 @@ async function gdStartAuto() {
   } catch (e) {
     console.error('Failed to stream game:', e);
     const el = document.getElementById('errOverlay');
-    if (el) { 
-      el.textContent = 'Startup Error: ' + (e.message || e); 
-      el.classList.add('on'); 
+    if (el) {
+      el.textContent = 'Startup Error: ' + (e.message || e);
+      el.classList.add('on');
     }
     if (overlay) overlay.innerText = 'Failed to load game!';
   }

@@ -5,7 +5,6 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
 <meta name="color-scheme" content="dark">
 <meta name="theme-color" content="#000000">
-<link rel="icon" href="ref/logo.png">
 <title>Geometry Dash 2.208</title>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
@@ -291,7 +290,7 @@ canvas {
 <div id="gd-tp-modal" role="dialog" aria-label="Texture Packs">
   <div class="gd-tp-panel">
     <div class="gd-tp-header">
-      <span>Texture Packs (packs/)</span>
+      <span>Texture Packs (v0/packs.zip)</span>
       <button type="button" id="gd-tp-close" class="gd-tp-btn">Close</button>
     </div>
     <div class="gd-tp-tabs">
@@ -300,7 +299,7 @@ canvas {
       <button type="button" id="gd-tab-order" class="gd-tp-tab">Texture Order</button>
     </div>
     <input type="text" id="gd-tp-search" class="gd-tp-search" placeholder="Type anywhere to search by name, author, or version...">
-    <div id="gd-tp-status" style="font-size: 12px; color: #9ca3af;">Scanning packs folder...</div>
+    <div id="gd-tp-status" style="font-size: 12px; color: #9ca3af;">Loading packs.zip from release v0...</div>
     <div id="gd-tp-list" class="gd-tp-list"></div>
     <div class="gd-tp-footer">
       <div style="display:flex; gap:8px; flex-wrap:wrap;">
@@ -330,6 +329,163 @@ canvas {
 <input type="file" id="gd-tp-input" accept=".zip,application/zip" style="display: none;">
 
 <script>
+const RELEASE_TAG_V0 = "v0";
+const RELEASE_DOWNLOAD_V0 = `https://github.com/s4pph1xc4tt/GD-Webport/releases/download/${RELEASE_TAG_V0}`;
+const WORKER_PROXY_URL = "https://gd-proxy.radekgaming67.workers.dev";
+const PACKS_BUNDLE_URL = `${RELEASE_DOWNLOAD_V0}/packs.zip`;
+const DATA_ASSET_URL = `${RELEASE_DOWNLOAD_V0}/gd_web.data`;
+
+function proxyReleaseAssetUrl(directReleaseUrl) {
+  return `${WORKER_PROXY_URL}/?releaseAsset=${encodeURIComponent(directReleaseUrl)}`;
+}
+
+function buildWorkerEndpointUrl(targetUrlObj) {
+  let endpoint = targetUrlObj.pathname
+    .replace(/^\/+/, '')
+    .replace(/^database\//i, '');
+
+  const query = targetUrlObj.search ? targetUrlObj.search.slice(1) : '';
+  return `${WORKER_PROXY_URL}/?endpoint=${endpoint}${query ? '&' + query : ''}`;
+}
+
+function isBoomlingsUrl(urlObj) {
+  const host = urlObj.hostname.toLowerCase();
+  return host === 'boomlings.com' || host.endsWith('.boomlings.com');
+}
+
+function isSongUrl(urlObj) {
+  const explicitSongUrl = urlObj.searchParams.get('songUrl');
+  if (explicitSongUrl) return true;
+
+  const host = urlObj.hostname.toLowerCase();
+  const path = urlObj.pathname.toLowerCase();
+  return host.includes('ngfiles.com') || /\.(mp3|ogg|wav)$/i.test(path);
+}
+
+function routeTargetUrl(targetStr) {
+  if (!targetStr) return targetStr;
+  let targetObj;
+  try {
+    targetObj = new URL(targetStr, window.location.href);
+  } catch (e) {
+    return `${WORKER_PROXY_URL}/?url=${encodeURIComponent(targetStr)}`;
+  }
+
+  const explicitSongUrl = targetObj.searchParams.get('songUrl');
+  if (explicitSongUrl) {
+    return `${WORKER_PROXY_URL}/?songUrl=${encodeURIComponent(explicitSongUrl)}`;
+  }
+
+  if (isSongUrl(targetObj)) {
+    return `${WORKER_PROXY_URL}/?songUrl=${encodeURIComponent(targetObj.href)}`;
+  }
+
+  if (isBoomlingsUrl(targetObj)) {
+    return buildWorkerEndpointUrl(targetObj);
+  }
+
+  return `${WORKER_PROXY_URL}/?url=${encodeURIComponent(targetObj.href)}`;
+}
+
+function forceProxyUrl(rawUrl) {
+  if (!rawUrl) return rawUrl;
+  const str = String(rawUrl);
+  if (
+    str.startsWith('blob:') ||
+    str.startsWith('data:') ||
+    str.startsWith('filesystem:') ||
+    str.startsWith('javascript:')
+  ) {
+    return str;
+  }
+
+  let parsed;
+  try {
+    parsed = new URL(str, window.location.href);
+  } catch (e) {
+    return str;
+  }
+
+  const proxyOrigin = new URL(WORKER_PROXY_URL).origin;
+  if (parsed.origin === proxyOrigin) {
+    return str;
+  }
+
+  if (parsed.pathname === '/__proxy') {
+    const innerUrl = parsed.searchParams.get('url');
+    if (innerUrl) {
+      return routeTargetUrl(innerUrl);
+    }
+    const innerSongUrl = parsed.searchParams.get('songUrl');
+    if (innerSongUrl) {
+      return `${WORKER_PROXY_URL}/?songUrl=${encodeURIComponent(innerSongUrl)}`;
+    }
+    return `${WORKER_PROXY_URL}/${parsed.search}`;
+  }
+
+  if (isSongUrl(parsed)) {
+    return `${WORKER_PROXY_URL}/?songUrl=${encodeURIComponent(parsed.href)}`;
+  }
+
+  if (isBoomlingsUrl(parsed)) {
+    return buildWorkerEndpointUrl(parsed);
+  }
+
+  if (parsed.origin === window.location.origin) {
+    return str;
+  }
+
+  if (/^https?:$/i.test(parsed.protocol)) {
+    return `${WORKER_PROXY_URL}/?url=${encodeURIComponent(parsed.href)}`;
+  }
+
+  return str;
+}
+
+(function installOnlineProxyHooks() {
+  if (typeof window.fetch === 'function' && !window.fetch.__gdForcedProxy) {
+    const origFetch = window.fetch.bind(window);
+    const proxiedFetch = function(input, init) {
+      if (typeof input === 'string' || input instanceof URL) {
+        return origFetch(forceProxyUrl(String(input)), init);
+      }
+      if (input && typeof input === 'object' && typeof input.url === 'string') {
+        const nextUrl = forceProxyUrl(input.url);
+        if (nextUrl !== input.url) {
+          const reqInit = Object.assign({
+            method: input.method,
+            headers: input.headers,
+            body: input.body,
+            mode: input.mode,
+            credentials: input.credentials,
+            cache: input.cache,
+            redirect: input.redirect,
+            referrer: input.referrer,
+            referrerPolicy: input.referrerPolicy,
+            integrity: input.integrity,
+            keepalive: input.keepalive,
+            signal: input.signal
+          }, init || {});
+          return origFetch(nextUrl, reqInit);
+        }
+      }
+      return origFetch(input, init);
+    };
+    proxiedFetch.__gdForcedProxy = true;
+    window.fetch = proxiedFetch;
+  }
+
+  if (typeof window.XMLHttpRequest === 'function' && !window.XMLHttpRequest.prototype.__gdForcedProxy) {
+    const origOpen = window.XMLHttpRequest.prototype.open;
+    window.XMLHttpRequest.prototype.open = function(method, url) {
+      const rest = Array.prototype.slice.call(arguments, 2);
+      const targetUrl = forceProxyUrl(url);
+      return origOpen.apply(this, [method, targetUrl].concat(rest));
+    };
+    window.XMLHttpRequest.prototype.__gdForcedProxy = true;
+  }
+})();
+
 var isSyncing = false;
 var isRestoring = false;
 var catalogPacks = [];
@@ -689,51 +845,8 @@ function revertCustomTextures() {
   });
 }
 
-async function discoverPackZipUrls() {
-  const found = new Set();
-  try {
-    const idxResp = await fetch('packs/index.json?v=' + Date.now());
-    if (idxResp.ok) {
-      const list = await idxResp.json();
-      if (Array.isArray(list)) {
-        list.forEach(function (item) {
-          const name = typeof item === 'string' ? item : (item && item.file);
-          if (name && /\.zip$/i.test(name)) {
-            found.add(name.replace(/^\/+/, ''));
-          }
-        });
-      }
-    }
-  } catch (e) {}
-
-  if (found.size === 0) {
-    try {
-      const dirResp = await fetch('packs/?v=' + Date.now());
-      if (dirResp.ok) {
-        const html = await dirResp.text();
-        const doc = new DOMParser().parseFromString(html, 'text/html');
-        doc.querySelectorAll('a').forEach(function (a) {
-          const href = a.getAttribute('href') || '';
-          const cleanHref = href.split('?')[0].split('#')[0];
-          if (/\.zip$/i.test(cleanHref)) {
-            const base = decodeURIComponent(cleanHref.split('/').pop());
-            if (base) found.add(base);
-          }
-        });
-      }
-    } catch (e) {}
-  }
-
-  return Array.from(found);
-}
-
-async function parsePackZip(fileName) {
-  const url = 'packs/' + encodeURIComponent(fileName).replace(/%2F/g, '/');
-  const resp = await fetch(url);
-  if (!resp.ok) throw new Error('HTTP ' + resp.status);
-  const buffer = await resp.arrayBuffer();
+async function buildPackItemFromBuffer(fileName, buffer) {
   const zip = await JSZip.loadAsync(buffer);
-
   let meta = {};
   let iconUrl = null;
 
@@ -768,6 +881,27 @@ async function parsePackZip(fileName) {
     iconUrl: iconUrl,
     buffer: buffer
   };
+}
+
+async function extractPacksFromBundleZip() {
+  const resp = await fetch(proxyReleaseAssetUrl(PACKS_BUNDLE_URL));
+  if (!resp.ok) throw new Error('HTTP ' + resp.status);
+  const bundleBuf = await resp.arrayBuffer();
+  const bundleZip = await JSZip.loadAsync(bundleBuf);
+
+  const innerZipEntries = Object.values(bundleZip.files).filter(function (f) {
+    return !f.dir && /\.zip$/i.test(f.name);
+  });
+
+  const extracted = [];
+  for (let i = 0; i < innerZipEntries.length; i++) {
+    try {
+      const innerBuf = await innerZipEntries[i].async('arraybuffer');
+      const baseName = innerZipEntries[i].name.split('/').pop();
+      extracted.push(await buildPackItemFromBuffer(baseName, innerBuf));
+    } catch (e) {}
+  }
+  return extracted;
 }
 
 function setActiveTpTab(tabName) {
@@ -963,7 +1097,7 @@ function renderPacksList() {
   if (filtered.length === 0) {
     listEl.innerHTML = activeTpTab === 'favs'
       ? '<div style="font-size:13px; color:#9ca3af; padding:12px;">No favorited packs yet. Click ★ on any pack to add it to Favorites.</div>'
-      : '<div style="font-size:13px; color:#9ca3af; padding:12px;">No matching texture packs found in packs/.</div>';
+      : '<div style="font-size:13px; color:#9ca3af; padding:12px;">No matching texture packs found inside packs.zip.</div>';
     return;
   }
 
@@ -1041,7 +1175,7 @@ function renderPacksList() {
 
 async function loadPacksCatalog() {
   const statusEl = document.getElementById('gd-tp-status');
-  statusEl.textContent = 'Loading packs from packs/...';
+  statusEl.textContent = 'Downloading packs.zip from release v0...';
 
   loadSavedOrderKeys();
   renderPacksList();
@@ -1052,13 +1186,7 @@ async function loadPacksCatalog() {
   catalogPacks = [];
 
   try {
-    const files = await discoverPackZipUrls();
-    const loaded = [];
-    for (let i = 0; i < files.length; i++) {
-      try {
-        loaded.push(await parsePackZip(files[i]));
-      } catch (e) {}
-    }
+    const loaded = await extractPacksFromBundleZip();
     catalogPacks = loaded.sort(function (a, b) {
       return a.name.localeCompare(b.name, undefined, { sensitivity: 'base' });
     });
@@ -1072,10 +1200,10 @@ async function loadPacksCatalog() {
       }
     }
     statusEl.textContent = catalogPacks.length
-      ? 'Found ' + catalogPacks.length + ' pack(s) in packs/ (sorted A-Z). Just type to search!'
-      : 'No .zip packs found in packs/. Add .zip files to packs/ or packs/index.json.';
+      ? 'Loaded ' + catalogPacks.length + ' pack(s) from packs.zip (sorted A-Z). Just type to search!'
+      : 'No .zip packs found inside packs.zip.';
   } catch (e) {
-    statusEl.textContent = 'Could not read packs/ folder.';
+    statusEl.textContent = 'Could not load packs.zip from release v0.';
   }
 
   renderPacksList();
@@ -1364,10 +1492,104 @@ function restoreSavesBeforeBoot(callback) {
 
 let preloadedDataBuffer = null;
 
+function hideLoadingOverlay() {
+  const overlay = document.getElementById('loading-overlay');
+  if (overlay) overlay.style.display = 'none';
+}
+
+function setLoadingText(msg) {
+  const overlay = document.getElementById('loading-overlay');
+  if (overlay && overlay.style.display !== 'none' && msg) {
+    overlay.innerText = msg;
+  }
+}
+
+async function fetchReleaseDataBuffer() {
+  const overlay = document.getElementById('loading-overlay');
+  const res = await fetch(proxyReleaseAssetUrl(DATA_ASSET_URL));
+  if (!res.ok) throw new Error('Release data HTTP ' + res.status);
+
+  if (!res.body) {
+    return await res.arrayBuffer();
+  }
+
+  const totalBytes = Number(res.headers.get('Content-Length') || 0);
+  const reader = res.body.getReader();
+  const chunks = [];
+  let loaded = 0;
+
+  while (true) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    if (value && value.byteLength) {
+      chunks.push(value);
+      loaded += value.byteLength;
+      if (overlay) {
+        if (totalBytes > 0) {
+          const pct = Math.min(100, Math.round((loaded / totalBytes) * 100));
+          const mbLoaded = (loaded / (1024 * 1024)).toFixed(1);
+          const mbTotal = (totalBytes / (1024 * 1024)).toFixed(1);
+          overlay.innerText = `Downloading gd_web.data (${mbLoaded}/${mbTotal} MB)... ${pct}%`;
+        } else {
+          const mbLoaded = (loaded / (1024 * 1024)).toFixed(1);
+          overlay.innerText = `Downloading gd_web.data (${mbLoaded} MB)...`;
+        }
+      }
+    }
+  }
+
+  const combined = new Uint8Array(loaded);
+  let offset = 0;
+  for (const chunk of chunks) {
+    combined.set(chunk, offset);
+    offset += chunk.byteLength;
+  }
+  return combined.buffer;
+}
+
+function onEngineRuntimeReady() {
+  if (window.__gdRuntimeReady) return;
+  window.__gdRuntimeReady = true;
+  hideLoadingOverlay();
+  try { Module.FS.chdir('/Resources'); } catch (e) {}
+  restoreSavesBeforeBoot(function () {
+    if (Module.FS && Module.FS.writeFile && !Module.FS.__hooked) {
+      var origWrite = Module.FS.writeFile;
+      Module.FS.writeFile = function (path, data, opts) {
+        var res = origWrite.apply(this, arguments);
+        if (!isRestoring && path) {
+          var cleanKey = path.replace(/^\/(Resources\/)?/, '');
+          if (cleanKey.indexOf('CCLocalLevels') >= 0 || cleanKey.indexOf('CCGameManager') >= 0 || cleanKey.indexOf('.dat') >= 0 || cleanKey.endsWith('.mp3') || cleanKey.endsWith('.ogg')) {
+            syncFilesToDB(cleanKey, data);
+            syncFilesToDB('songs/' + cleanKey.split('/').pop(), data);
+          }
+        }
+        return res;
+      };
+      Module.FS.__hooked = true;
+    }
+    try {
+      if (typeof Module._gd_boot === 'function') {
+        const r = Module._gd_boot();
+        if (r && typeof r.then === 'function') r.catch(function () {});
+      }
+    } catch (e) {}
+  });
+}
+
 var Module = {
   canvas: document.getElementById('canvas'),
   gdInputQueue: [],
   gdCursorPos: [0, 0],
+  preRun: [
+    function () {
+      if (preloadedDataBuffer && Module && Module.FS) {
+        try {
+          writeFileEverywhere('gd_web.data', new Uint8Array(preloadedDataBuffer));
+        } catch (e) {}
+      }
+    }
+  ],
   webglContextAttributes: {
     alpha: false,
     depth: true,
@@ -1383,52 +1605,55 @@ var Module = {
   print: function (text) {},
   printErr: function (text) {},
   setStatus: function (text) {
-    const overlay = document.getElementById('loading-overlay');
-    if (overlay && text) overlay.innerText = text;
-  },
-  instantiateWasm: function(imports, success) {
-    if (window.GDAssets && window.GDAssets.instantiateWasm) {
-      return window.GDAssets.instantiateWasm(imports, success);
+    if (!text) {
+      if (Module && (Module.calledRun || window.__gdRuntimeReady)) {
+        hideLoadingOverlay();
+      }
+      return;
     }
-    return {};
+    if (/^Downloading data\b/i.test(text) && preloadedDataBuffer) {
+      return;
+    }
+    setLoadingText(text);
   },
   getPreloadedPackage: function(remotePackageName, remotePackageSize) {
     return preloadedDataBuffer;
   },
   onRuntimeInitialized: function () {
-    window.__gdRuntimeReady = true;
-    const overlay = document.getElementById('loading-overlay');
-    if (overlay) overlay.style.display = 'none';
-    try { Module.FS.chdir('/Resources'); } catch (e) {}
-    restoreSavesBeforeBoot(function () {
-      if (Module.FS && Module.FS.writeFile && !Module.FS.__hooked) {
-        var origWrite = Module.FS.writeFile;
-        Module.FS.writeFile = function (path, data, opts) {
-          var res = origWrite.apply(this, arguments);
-          if (!isRestoring && path) {
-            var cleanKey = path.replace(/^\/(Resources\/)?/, '');
-            if (cleanKey.indexOf('CCLocalLevels') >= 0 || cleanKey.indexOf('CCGameManager') >= 0 || cleanKey.indexOf('.dat') >= 0 || cleanKey.endsWith('.mp3') || cleanKey.endsWith('.ogg')) {
-              syncFilesToDB(cleanKey, data);
-              syncFilesToDB('songs/' + cleanKey.split('/').pop(), data);
-            }
-          }
-          return res;
-        };
-        Module.FS.__hooked = true;
-      }
-      try {
-        const r = Module._gd_boot();
-        if (r && typeof r.then === 'function') r.catch(function () {});
-      } catch (e) {}
-    });
-  }
+    onEngineRuntimeReady();
+  },
+  postRun: [
+    function () {
+      onEngineRuntimeReady();
+    }
+  ]
 };
 
 function loadScriptAsync(src) {
   return new Promise((resolve, reject) => {
+    const prevKeys = new Set(Object.keys(window));
     const s = document.createElement('script');
-    s.src = src;
-    s.onload = resolve;
+    s.src = forceProxyUrl(src);
+    s.onload = () => {
+      const addedFactory = Object.keys(window).find(function (k) {
+        if (prevKeys.has(k)) return false;
+        return typeof window[k] === 'function' && /^create.*Module$/i.test(k);
+      });
+      if (addedFactory) {
+        try {
+          const res = window[addedFactory](Module);
+          if (res && typeof res.then === 'function') {
+            res.then(function (inst) {
+              if (inst && typeof inst === 'object') {
+                Object.assign(Module, inst);
+              }
+              onEngineRuntimeReady();
+            }).catch(function () {});
+          }
+        } catch (e) {}
+      }
+      resolve();
+    };
     s.onerror = () => reject(new Error('Failed to load script: ' + src));
     document.body.appendChild(s);
   });
@@ -1441,40 +1666,25 @@ async function gdStartAuto() {
   if (c) c.focus();
   const overlay = document.getElementById('loading-overlay');
   try {
-    if (overlay) overlay.innerText = 'Initializing Asset Loader...';
+    setLoadingText('Downloading gd_web.data from release v0...');
+    preloadedDataBuffer = await fetchReleaseDataBuffer();
+
+    setLoadingText('Starting Engine...');
     let scriptLoaded = false;
-    for (const src of ['payload/gd_assets.js', './payload/gd_assets.js', 'gd_assets.js', './gd_assets.js']) {
+    for (const src of ['gd_web.js', './gd_web.js', 'payload/gd_web.js', './payload/gd_web.js']) {
       try {
         await loadScriptAsync(src);
         scriptLoaded = true;
         break;
       } catch(e) {}
     }
-    if (!scriptLoaded) throw new Error("Failed to load gd_assets.js");
-    if (!window.GDAssets || !window.GDAssets.loadScript) throw new Error("GDAssets is missing!");
+    if (!scriptLoaded) throw new Error("Failed to load gd_web.js");
 
-    let manifest = null;
-    for (const mpath of ['payload/gd_assets.json?v=' + window.GD_BUILD_ID, './payload/gd_assets.json?v=' + window.GD_BUILD_ID, 'gd_assets.json?v=' + window.GD_BUILD_ID]) {
-      try {
-        const manifestResp = await fetch(mpath);
-        if (manifestResp.ok) {
-          manifest = await manifestResp.json();
-          break;
-        }
-      } catch(e) {}
-    }
-    if (!manifest) throw new Error("Asset manifest HTTP 404");
-
-    if (overlay) overlay.innerText = 'Downloading Game Data...';
-    preloadedDataBuffer = await window.GDAssets.loadData('gd_web.data', manifest.data && manifest.data.size);
-
-    if (overlay) overlay.innerText = 'Loading Game Script...';
-    const loaderCode = await window.GDAssets.loadScript();
-
-    if (overlay) overlay.innerText = 'Starting Engine...';
-    var s = document.createElement('script');
-    s.textContent = loaderCode;
-    document.body.appendChild(s);
+    setTimeout(function () {
+      if (!window.__gdRuntimeReady && Module && Module.calledRun) {
+        onEngineRuntimeReady();
+      }
+    }, 250);
   } catch (e) {
     const el = document.getElementById('errOverlay');
     if (el) {
@@ -1486,6 +1696,132 @@ async function gdStartAuto() {
 }
 
 window.addEventListener('load', gdStartAuto);
+</script>
+
+<!-- Precise Letterbox-Aware Input Handler -->
+<script>
+(function () {
+  const el = document.getElementById('canvas');
+  const WM_MOUSEMOVE = 0x200, WM_LBUTTONDOWN = 0x201, WM_LBUTTONUP = 0x202,
+        WM_RBUTTONDOWN = 0x204, WM_RBUTTONUP = 0x205,
+        WM_MBUTTONDOWN = 0x207, WM_MBUTTONUP = 0x208;
+
+  function ready() { return window.__gdInputReady === true; }
+
+  function getScaledCanvasPos(e) {
+    const r = el.getBoundingClientRect();
+    const targetAspect = 1920 / 1080;
+    const containerAspect = r.width / r.height;
+    let renderWidth, renderHeight, offsetX, offsetY;
+
+    if (containerAspect > targetAspect) {
+      renderHeight = r.height;
+      renderWidth = r.height * targetAspect;
+      offsetX = r.left + (r.width - renderWidth) / 2;
+      offsetY = r.top;
+    } else {
+      renderWidth = r.width;
+      renderHeight = r.width / targetAspect;
+      offsetX = r.left;
+      offsetY = r.top + (r.height - renderHeight) / 2;
+    }
+
+    const clientX = e.clientX !== undefined ? e.clientX : (e.touches && e.touches[0] ? e.touches[0].clientX : 0);
+    const clientY = e.clientY !== undefined ? e.clientY : (e.touches && e.touches[0] ? e.touches[0].clientY : 0);
+
+    const x = Math.max(0, Math.min(1919, Math.round((clientX - offsetX) * 1920 / renderWidth)));
+    const y = Math.max(0, Math.min(1079, Math.round((clientY - offsetY) * 1080 / renderHeight)));
+
+    if (window.Module && window.Module.gdCursorPos) {
+      window.Module.gdCursorPos[0] = x;
+      window.Module.gdCursorPos[1] = y;
+    }
+    return (x & 0xffff) | ((y & 0xffff) << 16);
+  }
+
+  function pushInput(m, w, l) {
+    if (window.Module && window.Module.gdInputQueue) {
+      if (window.Module.gdInputQueue.length > 30) window.Module.gdInputQueue.shift();
+      window.Module.gdInputQueue.push([m | 0, w | 0, l | 0]);
+    }
+  }
+
+  window.addEventListener('click', function() {
+    if (el) el.focus();
+  });
+
+  window.addEventListener('mousedown', function (e) {
+    if (!ready() || e.target !== el) return;
+    el.focus();
+    var m = e.button === 2 ? WM_RBUTTONDOWN : (e.button === 1 ? WM_MBUTTONDOWN : WM_LBUTTONDOWN);
+    var w = e.button === 2 ? 2 : (e.button === 1 ? 16 : 1);
+    pushInput(m, w, getScaledCanvasPos(e));
+    e.preventDefault();
+  });
+
+  window.addEventListener('mouseup', function (e) {
+    if (!ready()) return;
+    var m = e.button === 2 ? WM_RBUTTONUP : (e.button === 1 ? WM_MBUTTONUP : WM_LBUTTONUP);
+    pushInput(m, 0, getScaledCanvasPos(e));
+    pushInput(WM_MOUSEMOVE, 0, getScaledCanvasPos(e));
+    if (e.target === el) e.preventDefault();
+  });
+
+  window.addEventListener('mousemove', function (e) {
+    if (!ready() || !window.Module || !window.Module.gdInputQueue) return;
+    var q = window.Module.gdInputQueue;
+    var w = (e.buttons & 1) ? 1 : 0, l = getScaledCanvasPos(e);
+    if (q.length && q[q.length - 1][0] === WM_MOUSEMOVE) q[q.length - 1] = [WM_MOUSEMOVE, w, l];
+    else pushInput(WM_MOUSEMOVE, w, l);
+  });
+
+  var VK = { 'Escape':0x1B,'Space':0x20,'Enter':0x0D,'Backspace':0x08,'Tab':0x09,
+  'ArrowLeft':0x25,'ArrowUp':0x26,'ArrowRight':0x27,'ArrowDown':0x28,
+  'KeyW':0x57,'KeyA':0x41,'KeyS':0x53,'KeyD':0x44,
+  'KeyQ':0x51,'KeyE':0x12,'KeyR':0x13,'KeyF':0x21,'KeyP':0x19 };
+  var SCAN = { 'Escape':0x01,'Space':0x39,'Enter':0x1C,'Backspace':0x0E,'Tab':0x0F,
+  'ArrowLeft':0x4B,'ArrowUp':0x48,'ArrowRight':0x4D,'ArrowDown':0x50,
+  'KeyW':0x11,'KeyA':0x1E,'KeyS':0x1F,'KeyD':0x20,
+  'KeyQ':0x10,'KeyE':0x12,'KeyR':0x13,'KeyF':0x21,'KeyP':0x19 };
+  var EXT = { 'ArrowLeft':1,'ArrowUp':1,'ArrowRight':1,'ArrowDown':1 };
+
+  if (window.Module && !window.Module.gdKeyState) {
+    window.Module.gdKeyState = new Uint8Array(256);
+  }
+
+  function keyEvent(e, down) {
+    if (!ready()) return;
+    var vk = VK[e.code] || e.keyCode || 0;
+    if (down) {
+      var ch = 0;
+      if (e.key && e.key.length === 1) ch = e.key.charCodeAt(0);
+      else if (e.code === 'Backspace') ch = 0x08;
+      else if (e.code === 'Enter') ch = 0x0D;
+      if (ch) {
+        var clp = 1 | ((SCAN[e.code] || 0) << 16);
+        if (EXT[e.code]) clp |= 0x1000000;
+        pushInput(0x0102, ch, clp);
+      }
+    }
+    if (!vk) return;
+    if (window.Module && window.Module.gdKeyState) {
+      window.Module.gdKeyState[vk & 0xff] = down ? 1 : 0;
+    }
+    var scan = SCAN[e.code] || 0;
+    var lp = 1 | (scan << 16);
+    if (EXT[e.code]) lp |= 0x1000000;
+    if (!down) lp |= -1073741824;
+    pushInput(down ? 0x100 : 0x101, vk, lp);
+    if (['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].indexOf(e.code) >= 0) {
+      e.preventDefault();
+    }
+  }
+
+  window.addEventListener('keydown', function (e) { keyEvent(e, true); });
+  window.addEventListener('keyup', function (e) { keyEvent(e, false); });
+
+  el.addEventListener('contextmenu', function (e) { e.preventDefault(); });
+})();
 </script>
 </body>
 </html>

@@ -42569,7 +42569,7 @@ function gd_js_audio(op, a, b, f, s) {
           }
         }
         if (!data) {
-          var url = /^https?:/ ? "/__gdproxy/?url=" + encodeURIComponent(p) : encodeURI(cands[0]);
+          var url = /^https?:/ ? "https://gd-proxy.radekgaming67.workers.dev/?url=" + encodeURIComponent(p) : encodeURI(cands[0]);
           try {
             var xhr = new XMLHttpRequest;
             xhr.open("GET", url, false);
