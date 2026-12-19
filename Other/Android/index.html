@@ -1,0 +1,284 @@
+<!doctype html>
+<!-- SPDX-License-Identifier: MIT -->
+<!-- Copyright (C) 2026 Aditya Salunkhe -->
+<!--
+  /android.html: LineageOS 24 (Android 17) on the kernel's android variant, in GPU mode on this browser's WebGL2
+  (src/android.ts). Its kernel and image are what the page serves (vite.config.ts, scripts/kernel.ts androidSource()).
+  The page is drawn by React (src/android-main.tsx, src/components/android/) in unkernel.dev's look (src/style.css).
+  The first script takes a share link's secret out of the address bar before anything else runs (src/share-key.ts):
+  it keeps it in sessionStorage, stops this load and loads the same URL without it (the hop), then hands it over.
+  Two module scripts, so that the browser downloads both at once: src/android-main.tsx draws the page, then
+  src/android.ts, which takes the page's elements by id, runs (module scripts run in their order here).
+-->
+<html lang="en">
+	<head>
+		<meta charset="UTF-8" />
+		<script>
+			// First, before every other script and anything of another origin: a share link's secret (#get=, src/share-key.ts)
+			// leaves the address bar at once and stays in this closure until src/android.ts takes it (takeShareSecret).
+			(() => {
+				const key = "wasmdroid.share-get", m = /^#get=([A-Za-z0-9_-]{22})$/.exec(location.hash);
+				let s = m ? m[1] : null;
+				if (s) try { history.replaceState(history.state, "", location.pathname + location.search); } catch {}
+				// The hop: the browser keeps this load's URL (navigation timing, navigation.activation), so the secret goes to
+				// the next load of the same URL without it, and nothing else runs on this one. Storage refused: no hop.
+				if (s) try {
+					sessionStorage.setItem(key, s);
+					s = null;
+					/^/.exec("");
+					window.stop();
+					return location.replace(location.origin + location.pathname + location.search);
+				} catch {}
+				// The hop or the page's own reload keeps the secret for the next load only (keepForReload): read, and removed in every case.
+				try { const v = s ? null : sessionStorage.getItem(key); if (v && /^[A-Za-z0-9_-]{22}$/.test(v)) s = v; } catch {}
+				try { sessionStorage.removeItem(key); } catch {}
+				/^/.exec(""); // RegExp's legacy statics ($1, lastMatch, input) keep no secret.
+				if (!s) return;
+				Object.defineProperty(window, "__wasmdroidTakeShare", { configurable: true, value() { delete window.__wasmdroidTakeShare; const t = s; s = null; return t; } });
+			})();
+		</script>
+		<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+		<meta name="theme-color" content="#000000" />
+		<meta name="color-scheme" content="dark" />
+		<meta name="apple-mobile-web-app-status-bar-style" content="black" />
+		<meta name="robots" content="noindex" />
+		<title>wasmdroid</title>
+		<meta name="description" content="Android, running entirely in your browser: a real Android 17 phone (LineageOS 24) in this tab, on a Linux kernel compiled to WebAssembly. Built on unkernel." />
+		<link rel="icon" type="image/svg+xml" href="/assets/wasmdroid-mascot-B_5z9oIu.svg" />
+		<style>#android-boot{text-align:center;font:13px/1.5 var(--font-sans,system-ui, sans-serif);color:var(--color-muted,#8f8f8f);background:var(--color-bg,Canvas);place-content:center;gap:8px;padding:16px;display:grid;position:fixed;inset:0}#android-boot h1{color:var(--color-fg,CanvasText);font-size:14px;font-weight:600}#android-boot p{overflow-wrap:anywhere;max-width:440px}#android-boot button{justify-self:center}</style>
+		<script>
+			// A failure before the page is drawn (its script, or a module that script imports, does not load or throws; its
+			// first render throws; nothing ran within 15 s) puts why in #root, in place of the loading line: the page is never
+			// blank. Once the page is drawn (#android), src/android-main.tsx shows a failure in the phone's place.
+			(() => {
+				let shown = false;
+				const fail = (why, title = "The page did not load") => {
+					if (shown || document.getElementById("android")) return;
+					// After the render that failed: React empties #root first.
+					setTimeout(() => {
+						const root = document.getElementById("root");
+						if (shown || !root || document.getElementById("android")) return;
+						shown = true;
+						const box = document.createElement("section"), h = document.createElement("h1"), p = document.createElement("p"), b = document.createElement("button");
+						box.id = "android-boot";
+						box.setAttribute("role", "alert");
+						h.textContent = title;
+						p.textContent = `${why}.`;
+						b.type = "button";
+						b.className = "btn btn-sm";
+						b.textContent = "Reload the page";
+						b.onclick = () => location.reload();
+						box.append(h, p, b);
+						root.replaceChildren(box);
+					});
+				};
+				addEventListener("error", (e) => {
+					const t = e.target;
+					if (t && t !== window && t.tagName === "SCRIPT") return fail(`${t.src} did not load (or a module it imports did not)`);
+					if (t && t !== window) return;
+					// Another origin's script (an extension's) is not the page's.
+					try { if (e.filename && new URL(e.filename, location.href).origin !== location.origin) return; } catch {}
+					fail(e.message || "a script failed");
+				}, true);
+				addEventListener("unhandledrejection", (e) => fail(`${e.reason?.message ?? e.reason}`));
+				setTimeout(() => fail("Its script has not run yet; on a slow link it can take longer", "The page has not loaded within 15 s"), 15000);
+			})();
+			// The theme before the first paint: unkernel.dev's kw.theme ("dark", "light", else auto: this computer's colour
+			// scheme), shown as index.html's first-paint script and src/android-theme.ts applyTheme show it.
+			(() => {
+				let p = null;
+				try { p = localStorage.getItem("kw.theme"); } catch {}
+				const theme = p === "light" || (p !== "dark" && matchMedia("(prefers-color-scheme: light)").matches) ? "light" : "dark";
+				const meta = (name, content) => document.querySelector(`meta[name="${name}"]`)?.setAttribute("content", content);
+				document.documentElement.setAttribute("data-theme", theme);
+				meta("theme-color", theme === "light" ? "#ffffff" : "#000000");
+				meta("color-scheme", theme);
+				meta("apple-mobile-web-app-status-bar-style", theme === "light" ? "default" : "black");
+			})();
+		</script>
+		<script type="module" crossorigin src="/assets/android-CM_RqGDH.js"></script>
+		<link rel="modulepreload" crossorigin href="/assets/_virtual_unkernel-kernel-Tu850kz4.js">
+		<link rel="stylesheet" crossorigin href="/assets/android-BB10OLSe.css">
+	<style id="android-only">
+html, body { margin: 0; padding: 0; width: 100%; height: 100%; overflow: hidden; background: #000; }
+#android {
+  --gutter: 0px; --gap: 0px; --stage-py: 0px; --stage-px: 0px;
+  display: grid !important; grid-template-columns: 1fr !important; grid-template-rows: 1fr !important;
+  grid-template-areas: "stage" !important; padding: 0 !important; overflow: hidden !important; background: #000 !important;
+}
+#android #left {
+  grid-area: stage; width: 100vw; height: 100vh; height: 100dvh; padding: 0 !important;
+  border-radius: 0 !important; background: #000 !important; box-shadow: none !important;
+  display: grid !important; place-items: center !important; overflow: hidden !important;
+}
+#android .android-frame {
+  width: min(100cqw, calc(100cqh * var(--pw) / var(--ph))) !important;
+  height: auto !important; max-width: none !important; max-height: none !important;
+  aspect-ratio: var(--pw) / var(--ph) !important; margin: 0 !important; padding: 0 !important;
+  border-radius: 0 !important; background: #000 !important; box-shadow: none !important;
+  display: block !important; position: relative !important;
+}
+#android .android-screen { position: absolute !important; inset: 0 !important; display: block !important; width: 100% !important; height: 100% !important; border-radius: 0 !important; }
+#android #fb { width: 100% !important; height: 100% !important; aspect-ratio: auto !important; display: block !important; }
+#android[data-crop="1"] .android-frame { width: min(100cqw, calc(100cqh * var(--ph) / var(--pw))) !important; aspect-ratio: var(--ph) / var(--pw) !important; }
+#android[data-crop="1"] .android-screen { overflow: hidden !important; }
+#android[data-crop="1"] #fb { position: absolute !important; top: 0 !important; left: 0 !important; width: 100% !important; height: auto !important; aspect-ratio: auto !important; }
+#android, #android * { -webkit-tap-highlight-color: transparent !important; }
+#android { touch-action: none !important; overscroll-behavior: none !important; user-select: none !important; -webkit-user-select: none !important; }
+#android #left, #android .android-frame, #android .android-screen { touch-action: none !important; }
+#android .android-frame { contain: layout paint !important; }
+#android > :not(#left):not(.android-notes) { display: none !important; }
+#android .android-notes {
+  position: fixed; z-index: 50; top: max(8px, env(safe-area-inset-top)); left: 8px; right: 8px;
+  max-height: 60vh; overflow: auto; pointer-events: none;
+}
+#android .android-notes > * { pointer-events: auto; }
+#android .android-notes:has(> :not([hidden])) { background: #000a; border-radius: 12px; }
+#android-progress {
+  position: fixed; z-index: 100; left: 50%; bottom: max(18px, env(safe-area-inset-bottom));
+  transform: translateX(-50%); width: min(420px, calc(100vw - 32px)); padding: 10px 14px;
+  border-radius: 14px; background: #000d; color: #fff; pointer-events: none;
+  font: 12px/1.35 system-ui, sans-serif; box-shadow: 0 6px 24px #0008;
+}
+#android-progress .ap-bar { height: 6px; margin-bottom: 6px; border-radius: 3px; background: #ffffff2b; overflow: hidden; }
+#android-progress .ap-fill { height: 100%; width: 0; border-radius: 3px; background: #7bd88f; transition: width .3s ease; }
+#android-progress .ap-text { display: flex; justify-content: space-between; gap: 12px; }
+#android-progress .ap-pct { font-variant-numeric: tabular-nums; color: #b9f3c7; }
+</style>
+<script>
+(() => {
+  const q = new URLSearchParams(location.search);
+  // Max performance: use every CPU count the page offers (8) on a machine with at least that many cores, unless the
+  // URL asks for a count itself. A saved phone still restores on its own count.
+  const u = new URL(location.href);
+  let urlChanged = false;
+  if (!u.searchParams.has("cpus") && (navigator.hardwareConcurrency || 0) >= 8) {
+    u.searchParams.set("cpus", "8");
+    urlChanged = true;
+  }
+  if (!u.searchParams.has("start")) {
+    u.searchParams.set("start", "1");
+    urlChanged = true;
+  }
+  if (urlChanged) history.replaceState(null, "", u.pathname + u.search + u.hash);
+  if (q.has("receive")) return;
+  // Continue a saved phone instead of leaving the hidden welcome card waiting for a press.
+  let polls = 0;
+  const timer = setInterval(() => {
+    if (++polls > 120 || document.querySelector("#android")?.dataset.phase !== "landing") return clearInterval(timer);
+    for (const sel of ["#continue-saved", "#continue-old"]) {
+      const b = document.querySelector(sel);
+      if (b && !b.disabled) { b.click(); clearInterval(timer); return; }
+    }
+  }, 500);
+  // Save my phone automatically once Android is at its home screen (or once a saved phone is continued), then every
+  // ten minutes and when the tab is hidden. A failed save is retried every minute, at most ten times.
+  const FIRST_SAVE_MS = 30000, SAVE_EVERY_MS = 600000, RETRY_MS = 60000, HIDDEN_GAP_MS = 60000;
+  let runningAt = 0, lastAttempt = 0, lastSave = 0, attempts = 0, restored = false;
+  const phase = () => document.querySelector("#android")?.dataset.phase;
+  const running = () => /Running/.test(document.querySelector(".cc-state-name")?.textContent ?? "");
+  const ended = () => document.querySelector(".android-cc")?.hasAttribute("data-ended");
+  // Keep the furthest boot milestone and the home-screen line ever seen: #log keeps only its last few lines.
+  const BOOT = {
+    start: 45, preload_start: 47, preload_end: 50, system_run: 55, zygote_start: 52,
+    pms_start: 60, pms_system_scan_start: 65, pms_data_scan_start: 70, pms_scan_end: 75,
+    pms_ready: 80, ams_ready: 85, enable_screen: 90,
+  };
+  let homeLogged = false, bootLogged = 0, watchedLog = null;
+  function scanLog() {
+    const text = document.querySelector("#log")?.innerText ?? "";
+    if (/unkwatch: home screen/.test(text)) homeLogged = true;
+    for (const m of text.matchAll(/boot_progress_([a-z_]+)/g)) bootLogged = Math.max(bootLogged, BOOT[m[1]] ?? 0);
+    if (/sys\.boot_completed=1/.test(text)) bootLogged = Math.max(bootLogged, 95);
+  }
+  const logObserver = new MutationObserver(scanLog);
+  function watchLog() {
+    const l = document.querySelector("#log");
+    if (l !== watchedLog) {
+      logObserver.disconnect();
+      if (l) logObserver.observe(l, { childList: true, characterData: true, subtree: true });
+      watchedLog = l;
+    }
+    scanLog();
+  }
+  const homeSeen = () => homeLogged || /unkwatch: home screen/.test(document.querySelector("#log")?.innerText ?? "");
+  const saved = () => !!document.querySelector("#saved-card");
+  void navigator.storage?.getDirectory?.().then(async (root) => {
+    restored = !!(await root.getDirectoryHandle("wasmdroid-saved").then((d) => d.getFileHandle("current"), () => null));
+  }).catch(() => {});
+  function autosave(gap) {
+    if (phase() !== "phone" || !running() || ended()) return false;
+    const now = Date.now();
+    if (now - Math.max(lastAttempt, lastSave) < gap) return false;
+    const b = document.querySelector("#row-save");
+    if (!b || b.disabled || b.getAttribute("aria-busy")) return false;
+    lastAttempt = lastSave = now;
+    b.click();
+    return true;
+  }
+  setInterval(() => {
+    if (phase() !== "phone" || !running() || ended()) { runningAt = 0; return; }
+    const now = Date.now();
+    if (!runningAt) runningAt = now;
+    if (now - runningAt < FIRST_SAVE_MS || (!restored && !homeSeen())) return;
+    if (saved()) { if (now - lastSave >= SAVE_EVERY_MS) autosave(SAVE_EVERY_MS); return; }
+    if (attempts < 10 && now - lastAttempt >= RETRY_MS) { attempts++; autosave(RETRY_MS); }
+    else if (attempts >= 10 && now - lastAttempt >= SAVE_EVERY_MS) autosave(SAVE_EVERY_MS);
+  }, 5000);
+  addEventListener("visibilitychange", () => { if (document.visibilityState === "hidden") autosave(HIDDEN_GAP_MS); });
+  addEventListener("pagehide", () => autosave(HIDDEN_GAP_MS));
+
+  // A progress bar over the page until Android's home screen: downloads count 0-40%, boot milestones 45-100%.
+  const progress = document.createElement("div");
+  progress.id = "android-progress";
+  progress.innerHTML = '<div class="ap-bar"><i class="ap-fill"></i></div><div class="ap-text"><span class="ap-label">Loading Android…</span><span class="ap-pct">0%</span></div>';
+  const mount = () => { if (document.body && !progress.isConnected) document.body.appendChild(progress); };
+  if (document.body) mount(); else addEventListener("DOMContentLoaded", mount, { once: true });
+  let shown = 0, doneAt = 0;
+  function tickProgress() {
+    mount();
+    watchLog();
+    const err = document.querySelector("#android-error");
+    if (err && err.getClientRects().length) { progress.hidden = true; return; }
+    const p = phase();
+    let pct = 0, label = "Loading Android…";
+    if (p === "landing") {
+      const ring = document.querySelector(".android-ring");
+      const d = Number.parseFloat(ring?.style.getPropertyValue("--p") ?? "0") || 0;
+      pct = Math.round(Math.min(100, d) * 0.4);
+      label = "Getting Android…";
+    } else if (p === "phone") {
+      let boot = bootLogged;
+      if (homeLogged) boot = 100;
+      if (restored) boot = Math.max(boot, running() ? 100 : 90);
+      pct = Math.max(45, boot);
+      label = restored ? "Resuming Android…" : "Starting Android…";
+    }
+    if (pct >= 100) {
+      shown = 100;
+      label = "Android ready";
+      if (!doneAt) doneAt = Date.now() + 2000;
+      if (Date.now() >= doneAt) { progress.hidden = true; return; }
+    } else {
+      doneAt = 0;
+      shown = Math.max(shown, pct);
+    }
+    progress.hidden = false;
+    progress.querySelector(".ap-fill").style.width = shown + "%";
+    progress.querySelector(".ap-pct").textContent = shown + "%";
+    progress.querySelector(".ap-label").textContent = label;
+  }
+  setInterval(tickProgress, 500);
+  tickProgress();
+})();
+</script>
+</head>
+	<body>
+		<div id="root">
+			<section id="android-boot" role="status">
+				<p id="android-boot-msg">wasmdroid: loading…</p>
+				<noscript><p>wasmdroid needs JavaScript: turn it on, then reload the page.</p><style>#android-boot-msg{display:none}</style></noscript>
+			</section>
+		</div>
+	</body>
+</html>

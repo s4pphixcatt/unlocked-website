@@ -3,8 +3,8 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Home - Classroom</title>
-    <link rel="icon" type="image/x-icon" href="Images/favicon.svg">
+    <title>Sapphide - Games</title>
+    <link id="favicon" rel="icon" type="image/x-icon" href="Images/Favicons/favicon.ico">
     <script src="https://cdn.tailwindcss.com"></script>
     <style>
         body {
@@ -413,6 +413,25 @@
     </main>
 
     <script>
+        const ACTIVE_TITLE = 'Sapphide - Games';
+        const ACTIVE_ICON = 'Images/Favicons/favicon.ico';
+        const AWAY_TITLE = 'Home - Classroom';
+        const AWAY_ICON = 'Images/Favicons/favicon-1.ico';
+
+        function setTabCloak(isAway) {
+            const faviconEl = document.getElementById('favicon');
+            document.title = isAway ? AWAY_TITLE : ACTIVE_TITLE;
+            if (faviconEl) {
+                faviconEl.href = isAway ? AWAY_ICON : ACTIVE_ICON;
+            }
+        }
+
+        document.addEventListener('visibilitychange', () => {
+            setTabCloak(document.hidden);
+        });
+        window.addEventListener('blur', () => setTabCloak(true));
+        window.addEventListener('focus', () => setTabCloak(false));
+
         const games = [
             { id: 'slope', name: 'Slope', url: "Games/Slope/slope.html", img: "Images/Games/slope.jpg" },
             { 
@@ -519,6 +538,7 @@
             },
             { id: 'movish', name: 'Movish', url: "https://movish.to", img: "Images/Other/movish.png" },
             { id: 'tmovie', name: 'TMovie', url: "https://www.tmovie.in", img: "Images/Other/tmovie.png", zoomOut: true },
+            { id: 'android', name: 'Android', url: "Other/Android/index.html", img: "Images/Other/android.png", zoomOut: true },
             { id: 'tv', name: 'Live TV', url: 'https://tv247.us/', img: "Images/Other/livetv.png" },
             { id: 'cineby', name: 'Cineby', url: "https://www.cineby.rocks", img: "Images/Other/cineby.png", zoomOut: true },
             { 
@@ -797,6 +817,7 @@
         }
 
         window.onload = () => {
+            setTabCloak(document.hidden);
             const grid = document.getElementById('gridContainer');
             const otherCont = document.getElementById('otherContainer');
             
